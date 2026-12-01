@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Point Counter">
+<meta name="theme-color" content="#14161b">
+<title>Thin Section Counter</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: quiet lab instrument, one hand, eyes on the microscope
+   IDEA: a petrographic point-counter: stage, tally keys, one big trigger
+   PICTURE: the coloured component keys themselves, the clicker as the result
+   COLOUR and TYPE: slate night ground, the user's component colours as the only hues; Inter Tight
+   LAYOUT: top bar (total, results, clear), 3-col keys, thumb-sized clicker at the bottom */
+:root{color-scheme:dark;--bg:#14161b;--panel:#1e222a;--line:#2c323c;--ink:#eef1f5;--mute:#8d96a5;--accent:#3fb6a8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px;
+  padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px)}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.total{grid-row:span 2;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 16px;display:flex;flex-direction:column;justify-content:center}
+.total small{color:var(--mute);font-size:13px}
+.total b{font-size:clamp(36px,11vw,48px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.pill{min-height:48px;border-radius:999px;font-weight:600;font-size:15px}
+.res{background:var(--ink);color:var(--bg)}
+.clr{background:transparent;border:1.5px solid #e0605a;color:#ff8a83}
+.clr:active{background:#e0605a;color:#fff}
+
+.keys{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px}
+.key{position:relative;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);transition:transform .08s}
+.key:active{transform:scale(.96)}
+.key .face{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:17px;line-height:1.1;padding:6px;background:var(--c);color:var(--t)}
+.key .n{height:38%;min-height:34px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.key .n.zero{color:var(--mute);font-weight:400;font-size:18px}
+.key.flash{animation:fl .5s}
+@keyframes fl{0%{box-shadow:0 0 0 0 var(--c)}40%{box-shadow:0 0 0 5px var(--c)}100%{box-shadow:0 0 0 0 transparent}}
+.key.nope{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+.hint{font-size:13px;color:var(--mute);text-align:center;min-height:18px}
+.bottom{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px}
+.minus{border-radius:22px;background:var(--panel);border:1px solid var(--line);font-size:22px;font-weight:600;color:var(--mute)}
+.minus:active{background:var(--line)}
+.click{height:clamp(96px,17vh,140px);border-radius:28px;background:linear-gradient(120deg,#0a97b0,#3fb6a8 45%,#7ed957);color:#06221f;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(63,182,168,.25)}
+.click:active{filter:brightness(1.12);transform:scale(.985)}
+.click b{font-size:clamp(44px,13vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.click small{font-size:13px;font-weight:600;opacity:.75}
+
+/* results sheet */
+.sheet{position:fixed;inset:0;background:rgba(6,8,11,.72);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.card{width:100%;max-width:520px;max-height:92%;overflow:auto;background:#f6f4ef;color:#16181c;border-radius:26px 26px 0 0;
+  padding:22px 20px calc(env(safe-area-inset-bottom) + 20px);animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.card h2{margin:0;font-size:28px;font-weight:800;line-height:1.05}
+.card .sub{color:#5d636d;font-size:14px;margin:4px 0 16px}
+.stackbar{display:flex;height:22px;border-radius:999px;overflow:hidden;margin-bottom:18px;background:#e4e1da}
+.stackbar i{display:block;height:100%}
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid #e2ded5}
+.row .dot{width:14px;height:14px;border-radius:4px;background:var(--c)}
+.row .nm{font-weight:600}
+.row .pc{font-size:22px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .bar{grid-column:2/4;height:6px;border-radius:9px;background:#e4e1da;overflow:hidden}
+.row .bar i{display:block;height:100%;background:var(--c)}
+.row .ct{color:#5d636d;font-size:13px;font-weight:400;margin-left:6px}
+.row.off{opacity:.38}
+.sum{display:flex;justify-content:space-between;padding:12px 0 4px;border-top:2px solid #16181c;font-weight:800}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.acts button{min-height:48px;border-radius:999px;font-weight:600}
+.copy{background:#e4e1da}.close{background:#16181c;color:#fff}
+.empty{padding:24px 0;color:#5d636d;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="total"><small>Total count</small><b id="total">0</b></div>
+    <button class="pill res" id="resBtn">Results</button>
+    <button class="pill clr" id="clrBtn">Clear</button>
+  </div>
+
+  <div class="keys" id="keys"></div>
+
+  <div class="hint" id="hint">Count with the clicker, then tap a type to save it</div>
+
+  <div class="bottom">
+    <button class="minus" id="minus" aria-label="Remove one click">−1</button>
+    <button class="click" id="click"><b id="pending">0</b><small>clicker</small></button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="card" role="dialog" aria-label="Results">
+    <h2>Composition</h2>
+    <div class="sub" id="sub"></div>
+    <div class="stackbar" id="stack"></div>
+    <div id="rows"></div>
+    <div class="acts">
+      <button class="copy" id="copyBtn">Copy results</button>
+      <button class="close" id="closeBtn">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const TYPES=[
+  {id:'AN',  name:'AN',        c:'#ff9fdc',t:'#3a0f2c'},
+  {id:'GS',  name:'GS',        c:'#4ea72a',t:'#0d2405'},
+  {id:'PS',  name:'PS',        c:'#c3eeb0',t:'#1a3410'},
+  {id:'WS',  name:'WS',        c:'#ffeb99',t:'#3b3005'},
+  {id:'FMXD',name:'Fine MXD',  c:'#9fdcfb',t:'#08304a'},
+  {id:'CMXD',name:'Coarse MXD',c:'#0a4f74',t:'#ffffff'},
+  {id:'MUD', name:'MUD',       c:'#c94f00',t:'#ffffff'}
+];
+const ORDER=['AN','FMXD','CMXD','MUD','WS','PS','GS']; // results order
+// Kept in memory only: nothing is stored on the phone.
+let counts={}, pending=0;
+const $=id=>document.getElementById(id);
+const keysEl=$('keys'), hint=$('hint');
+
+keysEl.innerHTML=TYPES.map(t=>`<button class="key" data-id="${t.id}" style="--c:${t.c};--t:${t.t}">
+  <span class="face">${t.name.replace(' ','<br>')}</span><span class="n" id="n-${t.id}"></span></button>`).join('');
+
+function total(){return TYPES.reduce((s,t)=>s+(counts[t.id]||0),0)}
+function render(){
+  for(const t of TYPES){const el=$('n-'+t.id),v=counts[t.id];
+    el.textContent=v?v:'—'; el.classList.toggle('zero',!v)}
+  $('total').textContent=total();
+  $('pending').textContent=pending;
+}
+function say(s){hint.textContent=s}
+
+$('click').addEventListener('click',()=>{pending++;render()});
+$('minus').addEventListener('click',()=>{if(pending>0)pending--;render()});
+
+keysEl.addEventListener('click',e=>{
+  const k=e.target.closest('.key'); if(!k) return;
+  const t=TYPES.find(x=>x.id===k.dataset.id);
+  if(pending===0){ // rule 1: a tap without counting changes nothing
+    k.classList.remove('nope');void k.offsetWidth;k.classList.add('nope');
+    say(`Nothing counted. ${t.name} kept at ${counts[t.id]||0}`);return}
+  const old=counts[t.id]||0;
+  counts[t.id]=pending; pending=0;
+  k.classList.remove('flash');void k.offsetWidth;k.classList.add('flash');
+  say(old?`${t.name}: ${old} → ${counts[t.id]}`:`${t.name} saved: ${counts[t.id]}`);
+  render();
+});
+
+$('clrBtn').addEventListener('click',()=>{counts={};pending=0;render();say('Cleared')});
+
+// Whole-number percentages that always add up to exactly 100
+function percents(){
+  const tot=total(); if(!tot) return {};
+  const raw=TYPES.map(t=>({id:t.id,v:(counts[t.id]||0)*100/tot}));
+  const fl=raw.map(r=>({id:r.id,f:Math.floor(r.v),rem:r.v-Math.floor(r.v)}));
+  let left=100-fl.reduce((s,r)=>s+r.f,0);
+  [...fl].sort((a,b)=>b.rem-a.rem).forEach(r=>{if(left>0&&r.rem>0){r.f++;left--}});
+  const out={};fl.forEach(r=>out[r.id]=r.f);return out;
+}
+
+function openResults(){
+  const tot=total(), p=percents();
+  $('sub').textContent=tot?`${tot} points counted · each type as a share of the total`:'';
+  if(!tot){$('stack').innerHTML='';$('rows').innerHTML='<div class="empty">Nothing counted yet.</div>'}
+  else{
+    const list=ORDER.map(id=>TYPES.find(t=>t.id===id));
+    $('stack').innerHTML=list.filter(t=>counts[t.id]).map(t=>`<i style="width:${p[t.id]}%;background:${t.c}"></i>`).join('');
+    $('rows').innerHTML=list.map(t=>{const v=counts[t.id]||0;return `<div class="row${v?'':' off'}" style="--c:${t.c}">
+      <span class="dot"></span><span class="nm">${t.name}<span class="ct">${v} pts</span></span>
+      <span class="pc">${v?p[t.id]:0}%</span>
+      <span class="bar"><i style="width:${p[t.id]||0}%"></i></span></div>`}).join('')
+      +`<div class="sum"><span>Total</span><span>${tot} pts · 100%</span></div>`;
+  }
+  $('sheet').classList.add('on');
+}
+$('resBtn').addEventListener('click',openResults);
+$('closeBtn').addEventListener('click',()=>$('sheet').classList.remove('on'));
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('sheet').classList.remove('on')});
+
+$('copyBtn').addEventListener('click',async()=>{
+  const p=percents(),tot=total();
+  const txt=ORDER.map(id=>TYPES.find(t=>t.id===id)).filter(t=>counts[t.id]).map(t=>`${t.name}\t${counts[t.id]}\t${p[t.id]}%`).join('\n')+`\nTotal\t${tot}\t100%`;
+  try{await navigator.clipboard.writeText(txt);$('copyBtn').textContent='Copied'}
+  catch(e){$('copyBtn').textContent='Copy not allowed here'}
+  setTimeout(()=>$('copyBtn').textContent='Copy results',1500);
+});
+
+render();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
