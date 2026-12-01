@@ -1,6 +1,6 @@
 // Saves the app on the phone so it opens without internet.
 // Change the version number whenever you upload a new index.html.
-const CACHE = 'counter-v1';
+const CACHE = 'counter-v2';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

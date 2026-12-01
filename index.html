@@ -47,7 +47,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .key.nope{animation:sh .3s}
 @keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 
-.hint{font-size:13px;color:var(--mute);text-align:center;min-height:18px}
+.hintrow{display:flex;align-items:center;justify-content:center;gap:10px;min-height:32px}
+.hint{font-size:13px;color:var(--mute);text-align:center}
+.undo{font-size:13px;font-weight:600;color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:999px;padding:5px 14px;min-height:32px}
+.undo[hidden]{display:none}
 .bottom{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px}
 .minus{border-radius:22px;background:var(--panel);border:1px solid var(--line);font-size:22px;font-weight:600;color:var(--mute)}
 .minus:active{background:var(--line)}
@@ -92,7 +95,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
   <div class="keys" id="keys"></div>
 
-  <div class="hint" id="hint">Count with the clicker, then tap a type to save it</div>
+  <div class="hintrow"><span class="hint" id="hint">Count a view with the clicker, then tap a type to add it</span><button class="undo" id="undo" hidden>Undo</button></div>
 
   <div class="bottom">
     <button class="minus" id="minus" aria-label="Remove one click">−1</button>
@@ -126,7 +129,7 @@ const TYPES=[
 ];
 const ORDER=['AN','FMXD','CMXD','MUD','WS','PS','GS']; // results order
 // Kept in memory only: nothing is stored on the phone.
-let counts={}, pending=0;
+let counts={}, pending=0, last=null;
 const $=id=>document.getElementById(id);
 const keysEl=$('keys'), hint=$('hint');
 
@@ -151,14 +154,23 @@ keysEl.addEventListener('click',e=>{
   if(pending===0){ // rule 1: a tap without counting changes nothing
     k.classList.remove('nope');void k.offsetWidth;k.classList.add('nope');
     say(`Nothing counted. ${t.name} kept at ${counts[t.id]||0}`);return}
-  const old=counts[t.id]||0;
-  counts[t.id]=pending; pending=0;
+  const old=counts[t.id]||0, add=pending;
+  counts[t.id]=old+add; pending=0;
+  last={id:t.id,add};
   k.classList.remove('flash');void k.offsetWidth;k.classList.add('flash');
-  say(old?`${t.name}: ${old} → ${counts[t.id]}`:`${t.name} saved: ${counts[t.id]}`);
+  say(old?`${t.name}: ${old} + ${add} = ${counts[t.id]}`:`${t.name}: ${add}`);
+  $('undo').hidden=false;
   render();
 });
 
-$('clrBtn').addEventListener('click',()=>{counts={};pending=0;render();say('Cleared')});
+$('undo').addEventListener('click',()=>{
+  if(!last) return;
+  const t=TYPES.find(x=>x.id===last.id);
+  counts[t.id]=(counts[t.id]||0)-last.add; if(counts[t.id]<=0) delete counts[t.id];
+  pending=last.add; last=null; $('undo').hidden=true;
+  say(`Took ${pending} back from ${t.name}. Tap the right type`); render();
+});
+$('clrBtn').addEventListener('click',()=>{counts={};pending=0;last=null;$('undo').hidden=true;render();say('Cleared')});
 
 // Whole-number percentages that always add up to exactly 100
 function percents(){
